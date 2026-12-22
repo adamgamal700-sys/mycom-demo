@@ -30,13 +30,12 @@
   }
 
   /* back button: same glass chip as the breadcrumbs; goes back inside the site, else home */
-  let navs = 0; addEventListener('hashchange', () => { navs++; }); addEventListener('popstate', () => { navs = Math.max(-1, navs - 2); });
   function backBtn(c) {
     if (c.querySelector('.back')) return;
     const ru = document.documentElement.lang !== 'uz';
     const b = document.createElement('button'); b.type = 'button'; b.className = 'back';
     b.innerHTML = '<svg class="ic" aria-hidden="true"><use href="icons.svg#i-arrow-left"/></svg><span>' + (ru ? 'Назад' : 'Orqaga') + '</span>';
-    b.addEventListener('click', () => { if (navs > 0) history.back(); else location.hash = '#/'; });
+    b.addEventListener('click', () => { if (window.navDepth && window.navDepth() > 0) history.back(); else location.hash = '#/'; });
     c.prepend(b);
   }
 
@@ -66,10 +65,9 @@
   /* spotlight */
   let px = -1e4, py = -1e4, raf = 0;
   function paint() {
-    raf = 0;
-    onScreen.forEach((el) => {
-      if (!el.isConnected) { onScreen.delete(el); return; }
-      const r = el.getBoundingClientRect();
+    raf = 0; const rects = []; // read every position first, then write: mixing them makes the browser recalculate per card
+    onScreen.forEach((el) => { if (!el.isConnected) onScreen.delete(el); else rects.push([el, el.getBoundingClientRect()]); });
+    rects.forEach(([el, r]) => {
       const x = px - r.left, y = py - r.top;
       const far = x < -260 || y < -260 || x > r.width + 260 || y > r.height + 260;
       if (far) { if (el._g) { el.style.setProperty('--gx', '-999px'); el._g = 0; } return; }

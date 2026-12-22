@@ -471,19 +471,18 @@ body { background: var(--bg); }
 .gs-dots i { background: rgba(255, 255, 255, .3); }
 .gs-n { color: #fff; background: rgba(8, 14, 20, .6); }
 
-/* category tiles: the big background letters are blue neon tubes. They flicker on when the tile comes on screen,
-   then breathe softly; hover lights them up fully. Only opacity animates (cheap on weak GPUs). */
-.tile .ghost { color: rgba(1, 174, 240, .06); -webkit-text-stroke: 1.4px rgba(110, 220, 255, .9);
+/* category tiles: the big background letters are blue neon tubes. Off at rest; they light up smoothly while the pointer
+   (or keyboard focus) is on the tile and go dark when it leaves. Only opacity and transform animate. */
+.tile .ghost { color: rgba(1, 174, 240, .18); -webkit-text-stroke: 1.4px rgba(110, 220, 255, .9);
   text-shadow: 0 0 6px rgba(1, 174, 240, .85), 0 0 18px rgba(1, 174, 240, .55), 0 0 42px rgba(1, 140, 240, .35);
-  opacity: .2; transition: opacity .4s var(--ease), color .4s var(--ease); }
-.tile.vis .ghost { animation: neon-on 1.3s steps(1, end) .15s both, neon-breathe 3.6s ease-in-out 1.5s infinite alternate; }
-.tile:hover .ghost, .tile:focus-visible .ghost { color: rgba(1, 174, 240, .18); animation: none; opacity: 1; }
-@keyframes neon-on { 0% { opacity: .2; } 8% { opacity: .95; } 12% { opacity: .3; } 20% { opacity: .9; } 24% { opacity: .4; } 34%, 100% { opacity: .85; } }
-@keyframes neon-breathe { from { opacity: .85; } to { opacity: .55; } }
-:root[data-theme='light'] .tile .ghost { color: rgba(1, 140, 210, .05); -webkit-text-stroke-color: rgba(1, 140, 210, .85);
+  opacity: .13; transition: opacity .55s var(--ease), transform .55s var(--ease); }
+.tile:hover .ghost, .tile:focus-visible .ghost { opacity: 1; transform: translateY(-3px); transition-duration: .35s; }
+:root[data-theme='light'] .tile .ghost { color: rgba(1, 140, 210, .12); -webkit-text-stroke-color: rgba(1, 140, 210, .85);
   text-shadow: 0 0 6px rgba(1, 174, 240, .55), 0 0 20px rgba(1, 174, 240, .3); }
-.scrolling .tile .ghost { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { .tile.vis .ghost { animation: none; opacity: .8; } }
+@media (prefers-reduced-motion: reduce) { .tile .ghost { transition: none; transform: none !important; } }
+
+/* hero: lights that fly in and circle the product (orbit.js) */
+.stage > .orbit { position: absolute; left: 0; top: 0; width: 100%; z-index: 2; pointer-events: none; border-radius: 22px 22px 0 0; }
 
 /* ---------- New Year neon under the header: one thin tube, a soft light flows through it (transform only) ---------- */
 .garland { display: none; position: relative; height: 10px; margin: 0 26px; pointer-events: none; }

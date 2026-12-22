@@ -200,7 +200,7 @@
         <div class="cta"><a class="btn pri big" href="#/all">${t('goCat')}${ic('arrow-right')}</a><a class="btn sec big" href="#setup">${t('goSetup')}</a></div>
         <div class="facts"><span>${ic('storefront')}${t('f1')}</span><span>${ic('arrows-clockwise')}${t('f2')}</span><span>${ic('credit-card')}${t('f3')}</span></div>
       </div>
-      <div class="stage" id="stage" aria-roledescription="carousel"><span class="aura" aria-hidden="true"></span><div id="stg"></div>
+      <div class="stage" id="stage" aria-roledescription="carousel"><span class="aura" aria-hidden="true"></span><div id="stg"></div><canvas class="orbit" aria-hidden="true"></canvas>
         <div class="picks" role="tablist" aria-label="MYCOM" style="grid-template-columns:repeat(${HERO.length},minmax(0,1fr))">${HERO.map((s, i) => `<button role="tab" aria-selected="${i === heroI}" data-hero="${i}"><b>${esc(uzu(s.p.big))}</b><small>${mln(s.p.p)}</small></button>`).join('')}</div></div>
       </section>
       <section class="sec" aria-labelledby="h-cats"><div class="sec-h"><h2 id="h-cats">${t('cats')}</h2><a class="link" href="#/all">${t('all')}${ic('arrow-right')}</a></div><div class="bento">${tiles}</div></section>
@@ -229,7 +229,9 @@
     if (first || reduce.matches) { box.innerHTML = html; return; }
     const st = $('#stage'); st.classList.add('swap'); setTimeout(() => { box.innerHTML = html; requestAnimationFrame(() => st.classList.remove('swap')); }, 220);
   }
-  function heroAuto() { clearInterval(heroT); if (reduce.matches) return; heroT = setInterval(() => { if (!$('#stage') || $('#stage').matches(':hover,:focus-within') || document.hidden) return; heroI = (heroI + 1) % HERO.length; heroPaint(); }, 6500); }
+  let heroPre = 0; // the other slides' pictures load ahead, so a slide never changes to an empty frame
+  const heroLoad = () => { if (heroPre) return; heroPre = 1; setTimeout(() => HERO.forEach((s) => { const f = s.img || (s.p.i && s.p.i[0]); if (f) new Image().src = imgSrc(f); }), 1200); };
+  function heroAuto() { heroLoad(); clearInterval(heroT); if (reduce.matches) return; heroT = setInterval(() => { if (!$('#stage') || $('#stage').matches(':hover,:focus-within') || document.hidden) return; heroI = (heroI + 1) % HERO.length; heroPaint(); }, 6500); }
   /* setup by budget: choose the strongest PC that leaves room for the rest, then fill monitor, keyboard, headset, mouse */
   function kitPick(b) {
     const by = (c) => P.filter((p) => p.c === c).sort((a, z) => a.p - z.p);
@@ -323,7 +325,7 @@
   function productAfter(id) {
     loadDesc().then(() => { const d = (byId[id] && byId[id].d) || (window.DESC && window.DESC[id]); const box = $('#descr'); if (!box) return; const txt = d ? d[L === 'uz' ? 1 : 0] || d[0] : ''; box.innerHTML = txt ? txt.split(/(?<=\.)\s+(?=[А-ЯA-ZЁOʻ])/).reduce((a, s, i) => { const k = Math.floor(i / 3); (a[k] = a[k] || []).push(s); return a; }, []).map((g) => `<p>${esc(g.join(' '))}</p>`).join('') : ''; });
     const b = $('#buyBtn'), m = $('#mbar');
-    if (b && m && 'IntersectionObserver' in window) new IntersectionObserver(([e]) => m.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top < 0)).observe(b);
+    if (b && m && 'IntersectionObserver' in window) new IntersectionObserver(([e], ob) => { if (!b.isConnected) { ob.disconnect(); return; } m.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top < 0); }).observe(b);
   }
 
   /* ---------- compare / fav / checkout / info ---------- */
@@ -499,13 +501,21 @@
     return row && row !== e ? '[data-id="' + CSS.escape(row.dataset.id) + '"] ' + own : own;
   }
   function focusBack(k) { if (!k) return; const e = $('#view ' + k); if (e) { e.focus({ preventScroll: true }); if (e.setSelectionRange && /text|search/.test(e.type)) { const n = e.value.length; e.setSelectionRange(n, n); } } }
-  let navBack = false, vtBusy = false;
-  addEventListener('popstate', () => { navBack = true; });
+  /* Back/Forward and an ordinary link both fire popstate. Each history entry carries its number, so an entry that already
+     has one means Back/Forward (restore its scroll place) and one without a number is a new page (open it at the top). */
+  let navBack = false, navNo = 0, navI = (history.state && history.state.i) || 0;
+  try { history.scrollRestoration = 'manual'; if (!history.state) history.replaceState({ i: navI }, ''); } catch (e) {}
+  window.navDepth = () => navI;
+  addEventListener('popstate', (e) => {
+    if (e.state && e.state.i != null) { navBack = true; navI = e.state.i; return; }
+    navBack = false; navI++; try { history.replaceState({ i: navI }, ''); } catch (x) {}
+  });
   addEventListener('hashchange', () => {
     if (location.hash === '#setup' || location.hash.startsWith('#h-')) return;
-    closeAll(); const cardPlate = window.__vtPlate; window.__vtPlate = null;
+    closeAll(); const cardPlate = window.__vtPlate, no = ++navNo; window.__vtPlate = null;
     if (cardPlate) { $$('[style*="pplate"]').forEach((e) => (e.style.viewTransitionName = '')); cardPlate.style.viewTransitionName = 'pplate'; }
-    const clr = () => { if (cardPlate) cardPlate.style.viewTransitionName = ''; }; if (vtBusy) { clr(); render(); return; } vtBusy = true; vt(() => { clr(); render(); }).then(() => { vtBusy = false; const pp = $('.gal .plate'); if (pp) pp.style.viewTransitionName = ''; });
+    // a click during a running transition ends that one and starts its own, so no page ever opens without its animation
+    vt(() => { if (cardPlate) cardPlate.style.viewTransitionName = ''; if (no === navNo) render(); }).then(() => { if (no !== navNo) return; const pp = $('.gal .plate'); if (pp) pp.style.viewTransitionName = ''; });
   });
 
   /* ---------- events ---------- */
